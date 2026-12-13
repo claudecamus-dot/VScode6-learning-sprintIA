@@ -5,6 +5,8 @@ labels/tags, custom fields résolus, commentaires d'un board donné).
 
 ## Commandes
 
+sonar : voir sonar-project.properties
+
 ```bash
 pip install -r requirements.txt
 pytest -q                                    # toute la suite
