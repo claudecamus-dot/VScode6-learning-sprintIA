@@ -38,9 +38,10 @@ cas l'exemption « corrige ce bug » ci-dessus — l'exemple a d'ailleurs été 
 liste, il contredisait la règle). Un chantier de dev — correctif, feature, dette, garde
 neuve — s'ouvre par une **salle de dev** (`atelier-dev` : structure, partition de fichiers
 exclusive, contrat de preuve) et se ferme par une **salle de revue de dev**
-(`code-review-crew`) sur le diff réellement produit, dans cet ordre, l'exécution entre les
-deux. Ces deux salles sont les étapes `salle-dev` et `salle-revue-code` du playbook
+(`code-review-crew`, ou les trois voix si le diff est T2 : jamais l'une puis l'autre)
+sur le diff réellement produit, dans cet ordre, l'exécution entre les deux. Ces deux salles sont les étapes `salle-dev` et `salle-revue-code` du playbook
 `dev-verifie` : les sauter n'est pas une décision de l'orchestrateur.
+Revue de fin : constats MINEURS seuls = une voix ciblée sur les points cités ; 3e tour sur le même lot = non-progrès, escalade à l'utilisateur (compteur : trailer `Review-rounds`).
 
 **L'exception se DEMANDE, elle ne se décide pas.** Si le chantier paraît trop petit pour
 deux salles (une ligne, un renommage, un chiffre), poser la question à l'utilisateur en
@@ -98,6 +99,12 @@ rendu en 8-11 min chacune (notifications à 483 s, 582 s, 649 s, 699 s).
 - **(d) Budget explicite par voix.** Chaque brief de voix porte `BUDGET : <n> min` (le
   format lu par `convergence.py` et `log_usage`, § 2 ter du gabarit de brief) et une
   longueur de rendu visée (≤ 1200 tokens).
+- **(e) Nombre de voix de revue selon le palier du diff (D30, 2026-11-02).** T0 (tests et
+  textes) : aucune voix ; T1 (hook ordinaire, source du kit, script) : une voix ;
+  T2 (garde `guard_*`, `settings.json`, dispatcher, propagation flotte, porte de fusion) :
+  trois voix, en série, 2 actives au plus sous charge, `BUDGET : 45 min` chacune (valeur unique,
+  `.claude/orchestration/prompts/review-voice.md`) avec verdict partiel obligatoire. Remplace « 3 voix pour tout garde/hook/canon/kit » du
+  2026-10-24 : [regles-detaillees](regles-detaillees.md) § « Revue graduée (D30) ».
 
 **Désaccord de salle : tour 2 obligatoire, jamais arbitré par la session** (adopté par
 l'utilisateur le 2026-10-03, pour les 12 salles ; constat du jour : les salles n'avaient
@@ -288,13 +295,14 @@ personne qui doit décider ») :
 Le reste — transcription, ordre des tours, qui a bougé — vient après, pour qui veut
 vérifier. Personne ne décide en lisant un dialogue.
 
-## Mode neuronal
+## Mode comité
 
-Deux modes de salle, journalisés par `mode_salle` (`classique` | `neuronale`, absent = classique).
-Forçage par l'utilisateur : « salle classique : ... » ou « salle neuronale : ... » en tête de demande.
-La neuronale est PROPOSÉE (jamais imposée) sur désaccord documenté, ou décision irréversible/flotte.
+Trois modes de salle, journalisés par `mode_salle` (`classique` | `comite` | `comite-augmente`, absent = classique ; les anciennes valeurs `neuronale` et `neuronale-augmentee` restent acceptées comme alias).
+Forçage par l'utilisateur : « salle classique : ... », « salle comité : ... » ou « salle comité augmenté : ... » en tête de demande.
+`comite-augmente` = comité + espace partagé : les rendus du tour 1 sont signés dans un fichier commun en ajout seul que chaque voix lit au tour 2. Essai du 2026-10-08 (sujet A, exploratoire) : le tableau commun n'a pas fait mieux qu'un tour 2 renforcé ; ce mode reste à mesurer.
+Le comité est PROPOSÉ (jamais imposé) sur désaccord documenté, ou décision irréversible/flotte.
 
-Protocole neuronal :
+Protocole comité :
 - **Bras = voix.** Chaque bras joue une voix ; sa position vaut par la preuve qu'il rend.
 - **Preuve rejouable, sinon poids 0.** Un fait sans commande/lecture rejouable ne pèse rien dans la décision.
 - **Escalade.** Sur un point décisif non prouvé : un 2e agent à contexte vierge, d'un AUTRE modèle,
@@ -305,4 +313,8 @@ Protocole neuronal :
 Mesure : témoin mono-agent à coût égal, même `tache_id` (`bras` = `temoin` / `variante`).
 Règle d'arrêt : 8 salles appariées ; abandon si moins de 2/8 décisions changées par un fait
 vérifié, ou coût > 2x le témoin, ou faux positifs des vérificateurs > 18 %. Arrêt anticipé si le
-témoin égale la neuronale 4 fois de suite. (Seuils posés par la salle du 2026-10-06, estimation non mesurée.)
+témoin égale le comité 4 fois de suite. (Seuils posés par la salle du 2026-10-06, estimation non mesurée.)
+
+## Comment tenir la salle (déplacé de SKILL.md § 3)
+
+`/bmad-party-mode --party <salle> --mode subagent`, une salle à la fois ; lire le manifeste et `skills_bmad` du TOML et recopier les noms dans le brief des voix ; chien de garde `py .claude/supervision/chien_de_garde.py --boucle --intervalle 300` sous `Monitor` ; voix en `sonnet` ; tour 2 OBLIGATOIRE si désaccord ; `BUDGET : <n> min` par voix, rendu ≤ 1200 tokens.

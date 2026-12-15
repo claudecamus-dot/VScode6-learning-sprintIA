@@ -385,7 +385,7 @@ def _commande_interne(tete: str, args: list):
 # aucune resistance cote shell.
 _READERS = frozenset({"cat", "type", "more", "less", "head", "tail", "nl", "od", "xxd",
                       "strings", "get-content", "gc", "select-string", "sls", "findstr",
-                      "grep", "rg", "copy", "cp", "move", "mv", "curl", "wget"})
+                      "grep", "rg", "copy", "cp", "curl", "wget"})
 _INTERPRETERS = frozenset({"python", "python3", "py", "node", "perl", "ruby", "deno"})
 
 
@@ -398,6 +398,24 @@ def _joker_chemin_protege(parts: list) -> bool:
         return True
     return len(parts) >= 2 and parts[-2] == "config" and _joker_vaut(
         parts[-1], ("credentials.json",), 3)
+
+
+# Sibling templates carry no value (like `.env.example`), and `.env.<x>.<code ext>` is a
+# source/doc file (`src/.env.py`, `.env.d.ts`, `docs/.env.md`), not a dotenv file.
+_ENV_GABARITS = frozenset({".env.example", ".env.sample", ".env.template", ".env.dist",
+                           ".env.defaults"})
+_ENV_EXT_CODE = (".py", ".md", ".ts", ".js", ".tsx", ".jsx", ".rst")
+
+_ENV_SENSIBLES = (".env.local", ".env.production", ".env.development", ".env.test",
+                  ".env.staging", ".env.prod", ".env.dev")
+
+
+def _glob_vers_exemple(base: str) -> bool:
+    """`cat .env.exa*` designates the template only: a glob that matches `.env.example` and
+    none of the usual secret variants stays free (existing contract, probe-set approximation;
+    `.env.*` matches `.env.local` and is refused)."""
+    return bool(_GLOB.search(base)) and fnmatch.fnmatchcase(".env.example", base) and not any(
+        fnmatch.fnmatchcase(c, base) for c in _ENV_SENSIBLES)
 
 
 def _est_un_chemin_protege(token: str) -> bool:
@@ -415,14 +433,46 @@ def _est_un_chemin_protege(token: str) -> bool:
     parts = [seg for seg in p.split("/") if seg not in ("", ".")]
     if not parts:
         return False
-    # basename exact : bloque .env, ./.env, foo/.env — jamais .env.example
-    if parts[-1] == ".env":
+    # NTFS alternate data stream: `.env::$DATA` reads the same bytes as `.env`
+    base = parts[-1].split("::", 1)[0]
+    # `.env` and `.env.*` (settings.json denies Read(./.env.*)). DELIBERATE GAP: the hook is
+    # more permissive than settings.json on the value-less templates (`.env.example`,
+    # `.env.sample`...; existing contract: `git add .env.example`, `cat .env.example`), and
+    # on `.env.<x>.<code ext>` source files. Pending user decision on `.env.example`.
+    if base == ".env" or (base.startswith(".env.") and base not in _ENV_GABARITS
+                          and not base.endswith(_ENV_EXT_CODE)
+                          and not _glob_vers_exemple(base)):
         return True
     if "secrets" in parts:
         return True
     if _GLOB.search(p) and _joker_chemin_protege(parts):
         return True
     return p.endswith("config/credentials.json")
+
+
+# Commands that never read file CONTENT (listing, test, removal, directory change, print of
+# their own arguments): a protected path as their operand stays allowed, as before
+# (`ls .env`, `rm .env`, `git add .env.example`). EVERY other command is a potential reader
+# (`sed`, `awk`, `sort`, `base64`, `source`, `tar`, `diff`...): a closed list of readers
+# missed them (hooks review P2 F4 / dispatch-3).
+_NON_LECTEURS = frozenset({
+    "git", "ls", "dir", "gci", "get-childitem", "test", "[", "[[", "rm", "del", "erase",
+    "remove-item", "ri", "rmdir", "rd", "mkdir", "md", "touch", "cd", "pushd", "popd",
+    "set-location", "sl", "chmod", "chown", "echo", "printf", "write-output", "write-host",
+    "stat", "pwd", "which", "where", "get-item", "gi", "test-path",
+    # renaming/moving a file never reads its content (`mv .env.local .env.bak`)
+    "mv", "move", "move-item", "mi", "ren", "rename", "rename-item", "rni"})
+_MORCEAUX = re.compile(r"[()<>,;=]")
+
+
+def _morceaux_chemin(token: str) -> list:
+    """The token and its pieces split on shell/PowerShell syntax (`$(<.env)`,
+    `ReadAllText('.env')`), so a path embedded in an expression is seen."""
+    return [token, *[m for m in _MORCEAUX.split(token) if m]]
+
+
+def _cibles_protegees(tokens: list) -> list:
+    return [m for t in tokens for m in _morceaux_chemin(t) if _est_un_chemin_protege(m)]
 
 
 def _analysable(segment: str) -> bool:
@@ -860,8 +910,12 @@ def _blocked_reason_tokens(tokens: list, profondeur: int = 0, sous_agent: bool =
         return None
 
     # 3. Lecture d'un chemin protege par un lecteur ou un interpreteur.
-    if tete in _READERS or tete in _INTERPRETERS:
-        vises = [t for t in apres_tete if _est_un_chemin_protege(t)]
+    lecteur_large = tete not in _NON_LECTEURS and tete not in _WRAPPERS
+    # a non-reader may still substitute a read: `echo $(<.env)`
+    subst = [t for t in apres_tete if "$(<" in t or "`<" in t]
+    if tete in _READERS or tete in _INTERPRETERS or lecteur_large or subst:
+        vises = _cibles_protegees(
+            [tokens[start], *apres_tete] if lecteur_large else apres_tete)
         if not vises and tete in _INTERPRETERS:
             # `python -c "print(open('.env').read())"` : le chemin est DANS la
             # charge utile, pas dans un argument a lui seul.

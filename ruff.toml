@@ -10,3 +10,22 @@ extend-exclude = ["_bmad", "_bmad-output", ".claude"]
 
 [lint]
 select = ["E", "F", "I"]
+
+
+# Kit scripts propagated verbatim from the hub (propager_socle --copie-integrale):
+# long lines are fixed at the hub, a local fix would be overwritten at the next propagation.
+[lint.per-file-ignores]
+"scripts/eval_neural_gate.py" = ["E501"]
+"scripts/file_nonreg.py" = ["E501"]
+"scripts/impact_chemins.py" = ["E501"]
+"scripts/indicateur_iterations.py" = ["E501"]
+"scripts/inventaire_worktrees_cible.py" = ["E501"]
+"scripts/purge_tmp.py" = ["E501"]
+"scripts/registre_lots.py" = ["E501"]
+"scripts/rejouer_suites.py" = ["E501"]
+"scripts/releve_poste.py" = ["E501"]
+"scripts/sonde_poste.py" = ["E501"]
+"scripts/tmp_lot.py" = ["E501"]
+"scripts/validate_learning_release.py" = ["E501"]
+"scripts/verification_cloture.py" = ["E501"]
+"scripts/worktree_borne.py" = ["E501"]
