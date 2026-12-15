@@ -15,6 +15,23 @@ description: Build quality PowerPoint slides with python-pptx — a reusable hel
 
 # pptx-deck
 
+## Fiche rapide (lire ceci d'abord ; la suite sert au besoin)
+
+| Je dois… | Je fais… |
+| --- | --- |
+| Modifier quelques slides d'un deck existant | `generateur_squelette.py --depuis DECK --sortie OUT --slides "Titre A,3" --remplacer A=B` ; jamais recopier un generateur (`pptx_deck_core.run_delta` : delta par titre/id/rang, refuse d'ecrire si une slide figee change) |
+| Creer un deck depuis zero | `--depuis-zero GABARIT.pptx --sortie OUT` puis `pptx_recettes.recette(slide, nom, data)` |
+| Une slide jolie sans ecrire de geometrie | `py -c "import pptx_recettes as R; print(R.lister())"` (8 recettes, donnees seules, couleurs et police lues dans le theme) ; ne lire le catalogue `deck-design-library` que si aucune recette ne convient |
+| Livrer | `--sortie` lance seul 3 gardes strictes : integrite OPC, poids (alerte 12 Mo ou 200 Ko/slide, blocage 25 Mo), charte (`--charte acn|octo|<client>` ou `--tokens FILE`). Chaque garde est refusee PAR DEFAUT et ne se leve que sur motif ecrit : `--deroger poids=MOTIF` (> 25 Mo), `--deroger charte=MOTIF` (couleur/police hors charte), `--deroger sans-charte=MOTIF` (aucune charte) ; motif de 15 caracteres minimum, trace dans `<deck>.derogations.json` ; **une derogation n'est jamais l'initiative de l'agent** : elle exige `--demande "<mots de l'utilisateur, date>"` (sans elle : refus) ; l'integrite n'est jamais derogeable |
+| Plan de deck en JSON | `valider_plan.py PLAN.json` (exit 0/1/2 : nombre de slides, titres-affirmations, champs requis) AVANT de dessiner ; puis `rendre_contenu.py PLAN.json --gabarit G.pptx --sortie OUT.pptx` (recettes `title_bullets`, `two_column`, `kpi_row`, `table`, contenu seul, geometrie verifiee, refus atomique) |
+| Retours d'un relecteur (fichiers deposes) | `feedbacks_deck.py --dossier DROP --etat STATE [--livrable-courant DECK] [--json]` : detecte les fichiers .pptx/.docx/.xlsx/.json de retour, dedoublonne par contenu, marque les slides a refaire / figees (`--marquer-finie`) ; ne modifie jamais le livrable. A lancer a l'etape `recueillir-retours` plutot que de relever les commentaires a la main |
+| Suivre le budget d'une etape | `jalons.py debut --dir D --etape E1 --budget-min N --stop "..."`, `jalons.py jalon ... --texte "..."` (une ligne dans `JALON.txt`), `jalons.py garde ...` (exit 1 = STOP) |
+| Alleger les images | `pptx-verify/scripts/optimiser_medias.py in out --dpi 192` (copie, jamais en place), puis re-regarder le rendu |
+| Avoir une charte | `charte/<nom>/tokens.json` derive du deck de reference : `deriver_tokens_charte.py REF.pptx --charte <nom>` |
+| Verifier | rendu reel des seules slides touchees (pptx-verify) ; la geometrie verte ne dit rien du rendu |
+
+Les chartes de reference du hub : `acn` (Slide Design Pack 1, Vscode8) et `octo` (template-octo.pptx) ; une charte client s'ajoute de la meme facon.
+
 Reusable toolkit to generate **well-designed** slides with `python-pptx` instead
 of dumping monotone bullet lists. The recurring failure mode of hand-built decks
 is shapes positioned for the wrong slide size (content runs off the bottom/right)
@@ -102,6 +119,15 @@ the OCTO template's font — see `deck-design-library/references/template-octo.m
    slide scale/projection, whatever the fitting pressure (repris de
    VSCode1/export/design-system-octo.md §2, 2026-09-02).
 
+## Before generation (checklist)
+
+- [ ] Real slide size read (`prs.slide_width/height`); margins and grid fixed once.
+- [ ] Every title is a sentence-case claim, insight first, figures sourced (`slide-text-polish`).
+- [ ] One highlight per slide; no series coded by colour alone; no light/dark mix.
+- [ ] Palette and fonts taken from the charte tokens; text >= 10.5 pt.
+  (10.5 pt is the floor for deck content; `taille_mini_pt` 8 in the tokens is the absolute minimum, e.g. footers.)
+- [ ] Render planned for after generation (`pptx-verify`).
+
 ## Mandatory verification
 
 1. **Geometry + text-overflow check (always).** `assert not D.verifier_geometrie(prs)`
@@ -161,3 +187,22 @@ look broken. When you render, hunt specifically for:
 Copy `scripts/pptx_deck.py` next to your generator (so runtime has no dependency on
 this skill's install path) and `import pptx_deck as D`. Keep the project copy and
 this one in sync if you extend the helpers.
+
+## Generator skeleton and deck rework (pptx_deck_core)
+
+Do not copy `Dessin`/`add_rect` into each generator: import `pptx_deck` and
+`pptx_deck_core` (hub canon `.claude/dispositif/canon/pptx_deck_core.py`, python-pptx only).
+- `scripts/generateur_squelette.py --depuis-zero GABARIT.pptx | --depuis DECK.pptx`,
+  `--sortie OUT.pptx`, `--slides 3,12,24` (limits the delta AND the checks),
+  `--remplacer A=B`, `--dry-run` (lists touched slides, writes nothing). Exit 1 on any
+  geometry/text-overflow defect of the targeted slides. Pass `delta(prs, rangs)` to `main()`.
+- Core: `copier_slide` (images/links/notes/charts/SmartArt kept via `copie_rels`), `remplacer_texte` (runs kept),
+  `renumeroter_slides`, `extract_comments` (classic + modern), `diff_decks(base, retour)`.
+- `scripts/demande_vers_delta.py DECK OPS.json [--essai] [--registre R.json] [--forcer-finie] | --annuler OUT | --marquer R id=etat`: JSON change list (remplacer_texte|remplacer_slide|inserer_apres|supprimer|deplacer, target `id:N` or unique title) applied through `run_delta` to a new vN+1 file with a replayable journal; `finie` slides are protected (content only, not position); `run_delta` also refuses undeclared slides that vanish or reorder (`garder` needs `supprimees`).
+- User feedback on a copy: `--depuis base --retours copie.pptx --slides ...` prints comments
+  and which slides changed (text / geometry / shape added or removed).
+- Addressing: `slides=` accepts ranks, TITLES (strict, error lists candidates), `id:256`
+  (sldId, stable). `resoudre_slides`, `id_slide`, `trouver_forme(slide, nom=, texte=)`,
+  `definir_sections(prs, [(nom, [slides])])` (p14:sectionLst), `supprimer_slide_par_selecteur`.
+- `appliquer_delta(prs, [{slide, op: remplacer_texte|supprimer|copier|renumeroter, ...}],
+  dry_run=False)`: selectors resolved before any change; the skeleton's `--remplacer` uses it.

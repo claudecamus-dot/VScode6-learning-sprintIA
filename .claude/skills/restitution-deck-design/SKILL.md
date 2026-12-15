@@ -41,6 +41,12 @@ bullets > captions/labels. If two elements compete for primary weight
 (two equally-sized bold headlines, two equally saturated colors), the eye
 doesn't know where to start and the slide reads as flat.
 
+- **One message per slide, and the title states it.** The title is an assertion the
+  audience can repeat ("3 populations sur 8 sont insatisfaites"), not a label
+  ("Synthèse globale"). A slide whose message needs two sentences is two slides.
+- **The title lives in the layout's title placeholder**, never in a free text box: without
+  it the deck has no navigable outline and accessibility tools read nothing. `forme_check.py`
+  (pptx-verify) flags `TITRE_NON_PLACEHOLDER`; measured on 37 real decks, 13 % of slides had none.
 - Pick the ONE fact each slide exists to convey. Size and color it to win.
   Everything else on the slide should be visually quieter (smaller,
   `MUTED`/`INK` not saturated color, thinner weight).
@@ -69,6 +75,9 @@ not quite consistent read as sloppy even when no one can articulate why.
 triples into one helper (`_add_measured_field` in `pptx_export.py` is exactly
 this pattern) instead of hand-placing `y += 1.3` / `y += 1.0` constants that
 drift independently per call site.
+
+**Fixed grid and margins.** Fix the outer margins and the column grid once per deck
+(OCTO values: `charte/octo/design.md`) and hook every shape to them; no slide gets its own margin.
 
 ## 3. Color as meaning, not decoration
 
@@ -175,6 +184,12 @@ this state). If you can't articulate the reason, cut it.
 - Icons/emoji in slide content (as opposed to the *web app's* UI, where
   they're fine) should be rare and purposeful — a gauge or bar already
   encodes "value," it doesn't also need a 🎯 next to it.
+
+- **A series is never coded by colour alone**: add a shape, pattern or direct label so it
+  survives greyscale print and colour-blind readers (contrast pairs: `paires_contraste`
+  in `charte/octo/tokens.json`).
+- **One highlight per slide**: a single accent, box or bold figure; if two things shout, neither is heard.
+- **Never mix light and dark** treatments on the same slide (or alternate within a section); pick one per slide.
 
 ## Working with this project's generator (`app/services/pptx_export.py`)
 
