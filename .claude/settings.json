@@ -21,9 +21,20 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_dispatch_pretooluse.py\" guard_destructive_git.py warn_verif_before_commit.py guard_service.py",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_dispatch_pretooluse.py\" guard_destructive_git.py warn_verif_before_commit.py guard_service.py warn_commit_sans_ref.py guard_hygiene_machine.py temoin_stash_sous_agent.py",
             "timeout": 130,
             "statusMessage": "Gardes shell (dispatcher, un seul processus)..."
+          }
+        ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_dispatch_pretooluse.py\" guard_rapport_donnee.py guard_perimetres_actifs.py guard_plafond_agents.py",
+            "timeout": 130,
+            "statusMessage": "Rapport-donnee, perimetres actifs, plafond d'agents..."
           }
         ]
       },
@@ -55,7 +66,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/orchestrator_gate.py\"",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_dispatch_userpromptsubmit.py\" orchestrator_gate.py faucher_orphelins.py rappel_rotation_session.py story_mode.py --limite-min 20",
+            "timeout": 45
+          },
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/provenance_gmah_cible.py\"",
             "timeout": 30
           }
         ]
@@ -84,6 +100,12 @@
           },
           {
             "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/faucher_orphelins.py\"",
+            "timeout": 20,
+            "statusMessage": "Arret des processus orphelins..."
+          },
+          {
+            "type": "command",
             "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/point_du_jour.py\"",
             "timeout": 30,
             "statusMessage": "Ce qui attend votre decision..."
@@ -99,6 +121,71 @@
             "type": "command",
             "command": "py \"$CLAUDE_PROJECT_DIR/.claude/supervision/log_usage.py\"",
             "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/gmah_collecte.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start_routing_hints.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_terminaison_etayee.py\"",
+            "timeout": 130
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/gmah_collecte.py\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/liberer_perimetres.py\"",
+            "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_terminaison_etayee.py\"",
+            "timeout": 130
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "py \"$CLAUDE_PROJECT_DIR/.claude/hooks/consignes_compaction.py\"",
+            "timeout": 20,
+            "statusMessage": "Compaction : consignes de conservation de l'etat de travail..."
           }
         ]
       }
