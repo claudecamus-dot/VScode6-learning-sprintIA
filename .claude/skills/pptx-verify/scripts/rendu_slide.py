@@ -1,10 +1,12 @@
 """Rend en PNG seulement quelques slides d'un deck (les autres sont écartées sur une copie temporaire).
 
-Usage : py rendu_slide.py deck.pptx 7 13 [--dossier=D] [--dpi=80]
+Usage : py rendu_slide.py deck.pptx 7 13 [--dossier=D] [--dpi=80] [--moteur=auto|libreoffice|com]
 Sans --dossier : sous-dossier neuf C:/tmp/rendu/rendu_XXXX. Les PNG portent le rang d'origine, slides masquées comprises (s007.png) ; une slide masquée demandée est
 démasquée dans la copie, sinon le moteur l'omettrait. Moteur : PowerPoint COM s'il est installé (le rendu
 de référence ; une instance déjà ouverte par l'utilisateur n'est jamais fermée), sinon LibreOffice headless avec
-profil dédié ; un échec COM retombe sur LibreOffice. RENDU_MOTEUR=libreoffice force LibreOffice. Police et moteur =
+profil dédié ; un échec COM retombe sur LibreOffice. Choix explicite du moteur (--moteur l'emporte sur RENDU_MOTEUR) :
+libreoffice = LibreOffice seul, jamais COM (comportement des projets sans PowerPoint ou voulant éviter COM) ;
+com = COM seul, un échec lève au lieu de retomber sur LibreOffice ; auto (défaut) = COM puis repli. Police et moteur =
 ceux de CETTE machine : un rendu complet reste nécessaire avant livraison. Ne modifie jamais le deck source.
 """
 import os
@@ -116,9 +118,21 @@ def rendre_com(mini, rangs, tmp, dossier, dpi):
     return sorties
 
 
-def rendre(deck, rangs, dossier, dpi=80):
-    """Moteur : PowerPoint COM si présent (RENDU_MOTEUR=libreoffice le refuse), sinon LibreOffice ;
-    un échec COM retombe sur LibreOffice, jamais l'inverse."""
+MOTEURS = ("auto", "libreoffice", "com")
+
+
+def choisir_moteur(moteur=None):
+    """`moteur` explicite (--moteur) > variable RENDU_MOTEUR > auto. Valeur inconnue : ValueError (jamais ignorée en silence)."""
+    choix = (moteur or os.environ.get("RENDU_MOTEUR", "") or "auto").strip().lower()
+    if choix not in MOTEURS:
+        raise ValueError(f"moteur inconnu {choix!r} (attendu : {', '.join(MOTEURS)})")
+    return choix
+
+
+def rendre(deck, rangs, dossier, dpi=80, moteur=None):
+    """Moteur : auto = PowerPoint COM si présent, sinon LibreOffice ; un échec COM retombe sur LibreOffice, jamais
+    l'inverse. libreoffice = jamais COM. com = COM seul (indisponible ou en échec : l'erreur remonte)."""
+    choix = choisir_moteur(moteur)
     rangs = sorted(set(rangs))
     os.makedirs(dossier, exist_ok=True)
     for rang in rangs:  # purge des seuls PNG demandés : aucun reliquat d'un rendu précédent ne passe pour frais
@@ -129,7 +143,11 @@ def rendre(deck, rangs, dossier, dpi=80):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         mini = os.path.join(tmp, "mini.pptx")
         mini_deck(deck, rangs, mini)
-        if moteur_com_disponible() and os.environ.get("RENDU_MOTEUR", "").lower() != "libreoffice":
+        if choix == "com":
+            if not moteur_com_disponible():
+                raise RuntimeError("moteur=com demandé mais PowerPoint COM est indisponible sur cette machine")
+            return rendre_com(mini, rangs, tmp, dossier, dpi)
+        if choix == "auto" and moteur_com_disponible():
             try:
                 return rendre_com(mini, rangs, tmp, dossier, dpi)
             except (OSError, RuntimeError, TimeoutError, subprocess.CalledProcessError) as exc:
@@ -161,8 +179,11 @@ if __name__ == "__main__":
     if len(pos) < 2:
         sys.exit(__doc__)
     try:
-        for c in rendre(pos[0], [int(x) for x in pos[1:]], opt.get("dossier") or dossier_frais(), int(opt.get("dpi", 80))):
+        for c in rendre(pos[0], [int(x) for x in pos[1:]], opt.get("dossier") or dossier_frais(), int(opt.get("dpi", 80)), opt.get("moteur")):
             print(c)
     except ValueError as exc:
         print(f"rendu_slide : {exc}", file=sys.stderr)
         sys.exit(2)
+    except RuntimeError as exc:
+        print(f"rendu_slide : {exc}", file=sys.stderr)
+        sys.exit(3)
