@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-06T22:04:29+02:00",
+ "generated": "2026-12-15T12:55:20+01:00",
  "eprouves": [
   "agent-orchestrator",
   "bmad-review",
@@ -56,7 +56,13 @@
  "hub_only": [
   "audit-technique"
  ],
- "en_sommeil": [],
+ "en_sommeil": [
+  "agent-orchestrator",
+  "bmad-party-mode",
+  "bmad-review",
+  "bmad-revue",
+  "deck-design-library"
+ ],
  "verifications_oubliees": [
   "revue-increment jamais invoquee malgre le rappel SessionStart -> l'inserer d'office en etape terminale des plans de dev"
  ],
@@ -64,7 +70,7 @@
  "agents": {},
  "prudence": [],
  "trous_catalogue": [],
- "diagnostic_a_jour": true,
+ "diagnostic_a_jour": false,
  "arbitrages": [
   {
    "cible": "hub:pptx-deck/verifier_geometrie",
@@ -194,12 +200,12 @@
   }
  ],
  "mesure_incomplete": {
-  "transcripts_absents": 0,
+  "transcripts_absents": 5,
   "total_fichiers": 5,
   "dernier_evenement": "2026-09-18T12:52:55.651Z",
   "journal_usage_muet": false
  },
- "mesure_non_fiable": false,
+ "mesure_non_fiable": true,
  "variantes": {
   "applique": false,
   "seuils": {

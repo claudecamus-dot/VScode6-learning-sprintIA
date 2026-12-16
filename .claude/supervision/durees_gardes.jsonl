@@ -1,0 +1,1 @@
+{"ts": "2026-12-16T17:09:59", "outil": "Bash", "gardes": [{"garde": "guard_destructive_git", "ms": 7.6, "verdict": "deny"}], "sautees": []}
